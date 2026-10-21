@@ -1,0 +1,12 @@
+{
+  "name": "secret-santa",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node bin/build.mjs",
+    "test": "node --test test/santa.test.mjs",
+    "ci": "bin/ci",
+    "dev": "node bin/build.mjs && wrangler dev --port 8798",
+    "deploy": "bin/ci && wrangler deploy"
+  }
+}

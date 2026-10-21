@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Local CI: unit + API tests (worker against an in-memory SQLite D1 shim), then a clean build and static checks.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+node --test test/santa.test.mjs
+node bin/build.mjs
+test -s dist/index.html
+grep -q '<symbol id="i-gift"' dist/index.html || { echo "icon sprite missing"; exit 1; }
+! grep -q '<!--icons-->' dist/index.html || { echo "sprite placeholder left in dist"; exit 1; }
+! grep -nP '[\x{2014}\x{2013}]' public/index.html public/app.js src/*.js || { echo "em/en dash in user-facing copy"; exit 1; }
+! grep -n 'style="' public/index.html || { echo "inline style blocked by CSP"; exit 1; }
+echo "CI green"

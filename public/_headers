@@ -1,0 +1,17 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
+  Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+  Strict-Transport-Security: max-age=31536000
+
+/o/*
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+
+/p/*
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
