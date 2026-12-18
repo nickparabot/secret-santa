@@ -300,6 +300,8 @@
   .remove .ico { width: 18px; height: 18px; }
   .empty { color: var(--muted); font-size: 0.9375rem; }
   .tag-empty { flex: 1 1 auto; color: var(--tag-muted); }
+  /* the hint inherits --tag-muted from .tag-empty; .tag-name's own ink colour must not win */
+  .tag-empty .tag-name { color: inherit; }
 
   .pick-row { display: flex; flex-wrap: wrap; gap: 8px; }
   .pick-hint { min-height: 0; color: var(--ink); font-size: 0.9375rem; font-weight: 600; }
