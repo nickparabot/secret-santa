@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { makeAssignment, isValidAssignment } from "../src/draw.js";
 import { validateDraw } from "../src/validate.js";
-import { handleApi } from "../src/worker.js";
+import { handleApi, privateHead } from "../src/worker.js";
 
 // ---------------------------------------------------------------- draw
 test("everyone gives once, receives once, never draws themselves", () => {
@@ -263,4 +263,59 @@ test("API: rate limits draw creation per connection", async () => {
   const h = { "cf-connecting-ip": "203.0.113.9" };
   for (let i = 0; i < 15; i++) assert.equal((await call(env, "POST", "/api/draws", { title: `D${i}`, people: NAMES }, h)).status, 201);
   assert.equal((await call(env, "POST", "/api/draws", { title: "one more", people: NAMES }, h)).status, 429);
+});
+
+// ---------------------------------------------------------------- private link previews
+const HOME_HTML = `<!doctype html><html lang="en"><head>
+<title>Secret Santa: draw names, keep the secret</title>
+<meta name="description" content="Add everyone, send each person a private link.">
+<meta property="og:title" content="Secret Santa: draw names, keep the secret">
+<meta property="og:description" content="Add everyone, send each person a private link.">
+</head><body>app</body></html>`;
+
+test("private links get a generic preview title and description, never a name", () => {
+  for (const kind of ["p", "o"]) {
+    const html = privateHead(HOME_HTML, kind);
+    const expected = kind === "p"
+      ? ["Your Secret Santa link", "Open it to see who you're buying for."]
+      : ["Your Secret Santa organizer page", "Send everyone their private link and see who has unwrapped."];
+    assert.ok(html.includes(`<title>${expected[0]}</title>`));
+    assert.ok(html.includes(`<meta name="description" content="${expected[1]}">`));
+    assert.ok(html.includes(`<meta property="og:title" content="${expected[0]}">`));
+    assert.ok(html.includes(`<meta property="og:description" content="${expected[1]}">`));
+    assert.ok(!html.includes("draw names, keep the secret"));
+    assert.ok(!html.includes("Tendai"), "no name in a preview");
+  }
+  assert.equal(privateHead(HOME_HTML, "x"), HOME_HTML, "other paths keep the home head");
+});
+
+test("the worker rewrites only the HTML of /p and /o, and keeps them out of caches", async () => {
+  const worker = (await import("../src/worker.js")).default;
+  const env = {
+    DB: makeD1(),
+    ASSETS: {
+      async fetch(request) {
+        const path = new URL(request.url).pathname;
+        if (path.endsWith(".png")) return new Response("png", { headers: { "content-type": "image/png" } });
+        return new Response(HOME_HTML, { headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'self'" } });
+      },
+    },
+  };
+  const get = (path) => worker.fetch(new Request(ORIGIN + path), env);
+
+  const home = await get("/");
+  assert.equal(await home.text(), HOME_HTML, "the home page head is untouched");
+
+  const person = await get("/p/AAAAAAAAAAAAAAAAAAAAAA");
+  const personHtml = await person.text();
+  assert.match(personHtml, /<title>Your Secret Santa link<\/title>/);
+  assert.equal(person.headers.get("x-robots-tag"), "noindex, nofollow");
+  assert.equal(person.headers.get("cache-control"), "no-store");
+  assert.equal(person.headers.get("content-security-policy"), "default-src 'self'", "other headers survive");
+
+  const organizer = await get("/o/AAAAAAAAAAAAAAAAAAAAAA");
+  assert.match(await organizer.text(), /<title>Your Secret Santa organizer page<\/title>/);
+
+  const png = await get("/p/og.png");
+  assert.equal(await png.text(), "png", "only HTML is rewritten");
 });

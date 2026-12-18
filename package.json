@@ -8,5 +8,8 @@
     "ci": "bin/ci",
     "dev": "node bin/build.mjs && wrangler dev --port 8798",
     "deploy": "bin/ci && wrangler deploy"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
   }
 }
