@@ -135,7 +135,7 @@ function setError(node, message) {
 }
 
 // In-page confirmation. Consequence in words, the verb repeated on the button, focus back afterwards.
-function ask({ title, body, okLabel, danger = true }) {
+function ask({ title, body, okLabel, cancelLabel = "Cancel", danger = true }) {
   return new Promise((resolve) => {
     const dlg = $("#dialog");
     const opener = document.activeElement;
@@ -144,6 +144,7 @@ function ask({ title, body, okLabel, danger = true }) {
     const ok = $("#dialog-ok");
     ok.textContent = okLabel;
     ok.className = `btn ${danger ? "btn-danger" : "btn-primary"}`;
+    $("#dialog-cancel").textContent = cancelLabel;
     const done = () => {
       dlg.removeEventListener("close", done);
       resolve(dlg.returnValue === "ok");
@@ -234,10 +235,16 @@ function initHome() {
     renderApart();
   };
 
+  // Decorative kraft tags so an empty list still shows the product's one object.
+  const emptyTag = (label) =>
+    el("li", { class: "tag-row", "aria-hidden": "true" },
+      el("span", { class: "tag tag-empty" }, label ? el("span", { class: "tag-name", text: label }) : null),
+    );
+
   const renderPeople = () => {
     count.textContent = people.length === 0 ? "Nobody yet. You need at least 3 people." : people.length === 1 ? "1 person" : `${people.length} people`;
     list.replaceChildren(
-      ...people.map((name) =>
+      ...(people.length === 0 ? [emptyTag("Start with yourself"), emptyTag(), emptyTag()] : people.map((name) =>
         el("li", { class: "tag-row" },
           el("span", { class: "tag" }, el("span", { class: "tag-name", text: name })),
           el("button", {
@@ -245,7 +252,7 @@ function initHome() {
             onclick: () => removePerson(name),
           }, el("svg", { class: "ico", "aria-hidden": "true" }, el("use", { href: "#i-x" }))),
         ),
-      ),
+      )),
     );
     renderApart();
   };
@@ -541,9 +548,17 @@ async function initOrganizer(token) {
   $("#org-copy").addEventListener("click", async () => {
     toast((await copyText(orgUrl)) ? "Organizer link copied. Keep it somewhere safe." : "Couldn't copy. Bookmark this page instead.");
   });
-  $("#org-forget").addEventListener("click", () => {
+  $("#org-forget").addEventListener("click", async () => {
+    const yes = await ask({
+      title: "Remove this page from this device?",
+      body: "The draw and the link keep working; you just won't find it here again.",
+      okLabel: "Remove",
+      cancelLabel: "Keep it",
+    });
+    if (!yes) return;
     forgetDraw(token);
     $("#org-device-line").hidden = true;
+    $("#org-forget").hidden = true;
     toast("Removed from this device.");
   });
   $("#org-edit").addEventListener("click", () => { editMode = !editMode; render(); });

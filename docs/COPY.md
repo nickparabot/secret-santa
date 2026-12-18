@@ -155,11 +155,10 @@ is written `${like this}`.
 
 | Where | String |
 | --- | --- |
-| Line | This page is the only way back to your draw. |
+| Line | This page is the only way back to this draw, so save the link somewhere you'll find it. |
 | WhatsApp | Send it to myself on WhatsApp |
 | Copy | Copy link |
-| Device line | Saved on this device. Your draws are on the home page. |
-| Remove | Remove from this device |
+| Device line | Saved on this device too: your draws are on the home page. |
 | Copied | Organizer link copied. Keep it somewhere safe. |
 | Copy failed | Couldn't copy. Bookmark this page instead. |
 
@@ -215,6 +214,11 @@ is written `${like this}`.
 | Delete summary | Delete this draw |
 | Delete help | This deletes every link and wishlist for good. Do it after the gift exchange. |
 | Delete button | Delete this draw |
+| Remove from device | Remove from this device |
+| Remove dialog title | Remove this page from this device? |
+| Remove dialog body | The draw and the link keep working; you just won't find it here again. |
+| Remove dialog buttons | Keep it / Remove |
+| Removed from device | Removed from this device. |
 | Delete dialog title | Delete `${draw title}`? |
 | Delete dialog body | Every link stops working and every wishlist is deleted. This can't be undone. |
 | Delete dialog buttons | Cancel / Delete this draw |

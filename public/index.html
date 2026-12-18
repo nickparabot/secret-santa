@@ -157,16 +157,14 @@
       </header>
 
       <section class="keep-page" aria-label="Keep this page">
-        <p>This page is the only way back to your draw.
-          <button class="link-btn" type="button" id="org-forget">Remove from this device</button>
-        </p>
+        <p>This page is the only way back to this draw, so save the link somewhere you'll find it.</p>
         <div class="keep-actions">
           <a class="btn btn-ghost" id="org-wa" href="#" target="_blank" rel="noopener noreferrer">
             <svg class="ico" aria-hidden="true"><use href="#i-whatsapp-logo"/></svg>Send it to myself on WhatsApp
           </a>
-          <button class="btn btn-quiet" type="button" id="org-copy">Copy link</button>
+          <button class="btn btn-ghost" type="button" id="org-copy">Copy link</button>
         </div>
-        <p class="help" id="org-device-line">Saved on this device. Your draws are on the home page.</p>
+        <p class="help" id="org-device-line">Saved on this device too: your draws are on the home page.</p>
       </section>
 
       <div class="org-grid">
@@ -233,7 +231,10 @@
             </summary>
             <div class="inside">
               <p class="help">This deletes every link and wishlist for good. Do it after the gift exchange.</p>
-              <div><button class="btn btn-danger" type="button" id="o-delete">Delete this draw</button></div>
+              <div class="row-actions">
+                <button class="btn btn-danger" type="button" id="o-delete">Delete this draw</button>
+                <button class="btn btn-ghost" type="button" id="org-forget">Remove from this device</button>
+              </div>
             </div>
           </details>
 

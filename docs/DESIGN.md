@@ -64,7 +64,7 @@ Colour comes from the material: kraft paper, cream paper, ribbon red, pen ink. O
 | `--ink` | `#231a13` | `#f2e9dc` | text |
 | `--muted` | `#6b5a49` | `#b9a894` | help, captions |
 | `--line` | `#d9cbb8` | `#3a3027` | hairlines between rows |
-| `--line-strong` | `#b9a68e` | `#55463a` | input edges, hole outline |
+| `--line-strong` | `#94806a` | `#76644f` | input edges, hole outline |
 | `--kraft` | `#d9bd90` | `#c9ad80` | tag face |
 | `--kraft-edge` | `#c2a375` | `#a98d61` | hole outline on kraft |
 | `--tag-ink` | `#2a1d12` | `#2a1d12` | text on kraft (kraft stays light in dark mode) |
@@ -86,12 +86,14 @@ Measured WCAG contrast (computed from the hex values, not eyeballed):
 | tag-muted / kraft | 6.03 | pass (the old muted was 3.65, so it was replaced) |
 | ink / surface | 16.69 | pass |
 | muted / surface | 6.44 | pass |
+| line-strong / surface | 3.69 | pass (input edge, WCAG 1.4.11 needs 3) |
 | dark: ink / ground | 15.60 | pass |
 | dark: muted / ground | 8.12 | pass |
 | dark: ribbon / ground | 6.34 | pass |
 | dark: ribbon-ink / ribbon | 6.48 | pass |
 | dark: tag-ink / kraft | 7.62 | pass |
 | dark: muted / surface | 7.45 | pass |
+| dark: line-strong / surface | 3.04 | pass (input edge) |
 
 No colour is invented by a component. A screen that needs a new colour changes this table.
 
@@ -117,7 +119,7 @@ Scale (phone / desktop):
 | Help / caption | 0.9375rem | 0.9375rem |
 | Button | 1rem | 1rem |
 | Tag name (roster) | 1.5rem Kalam | 1.5rem Kalam |
-| Revealed name | `clamp(3rem, 14vw, 4rem)` Kalam | 4.5rem Kalam |
+| Revealed name (gift tag back only) | `clamp(3rem, 14vw, 4rem)` Kalam | 4.5rem Kalam |
 
 Display tracking is `-0.025em`; nothing else is tracked. Numbers in tables and counts
 are tabular.
@@ -146,7 +148,11 @@ The proofs are the authority; this is the order in words.
    Christmas. Open. Remove from this device."
 3. H1 "Who's in?", one sentence.
 4. Adder: input + Add, one help line, "Paste a list".
-5. Count and the tag list (the work). Each tag has a 44px remove button.
+5. Count and the tag list (the work). Each tag has a 44px remove button. When the list
+   is empty it holds three blank kraft tags in the list position: the first reads
+   "Start with yourself" in `--tag-muted`, the other two are blank (notch and hole
+   only). They are decorative: `aria-hidden`, not focusable, no remove button, and the
+   count line stays above them.
 6. Keep apart: the chips are the names already on the page; tap one, tap another; the pair
    line appears with a remove.
 7. Details: budget, gift exchange day, note, name of the draw (prefilled).
@@ -171,8 +177,13 @@ the links, the side is everything you change).
 
 1. Header: wordmark.
 2. Draw title, then the meta line (date, budget, people), then the organizer's note.
-3. Keep this page: one sentence, "Send it to myself on WhatsApp" and "Copy link", and the
-   device line with "Remove from this device".
+3. Keep this page: one sentence ("This page is the only way back to this draw, so save
+   the link somewhere you'll find it."), the two keep actions together ("Send it to
+   myself on WhatsApp", "Copy link": one row when they fit, an 8px stack when not), then
+   the device line ("Saved on this device too: your draws are on the home page.").
+   "Remove from this device" sits with "Delete this draw", behind a confirm
+   ("Remove this page from this device? The draw and the link keep working; you just
+   won't find it here again." / Remove / Keep it).
 4. "Everyone's links": count "0 of 6 unwrapped", a six-segment meter, the device line
    ("Sent is remembered on this device. Unwrapped comes from the server."), and the rule
    in ink at reading size: "Don't open a link yourself. Whoever opens it first sees the

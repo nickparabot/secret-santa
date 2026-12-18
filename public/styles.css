@@ -26,7 +26,7 @@
     --ink: #231a13;
     --muted: #6b5a49;
     --line: #d9cbb8;
-    --line-strong: #b9a68e;
+    --line-strong: #94806a;
     --kraft: #d9bd90;
     --kraft-edge: #c2a375;
     --tag-ink: #2a1d12;
@@ -53,7 +53,7 @@
       --ink: #f2e9dc;
       --muted: #b9a894;
       --line: #3a3027;
-      --line-strong: #55463a;
+      --line-strong: #76644f;
       --kraft: #c9ad80;
       --kraft-edge: #a98d61;
       --ribbon: #ee6f66;
@@ -299,6 +299,7 @@
   .remove:hover { background: var(--ribbon-soft); color: var(--ribbon); }
   .remove .ico { width: 18px; height: 18px; }
   .empty { color: var(--muted); font-size: 0.9375rem; }
+  .tag-empty { flex: 1 1 auto; color: var(--tag-muted); }
 
   .pick-row { display: flex; flex-wrap: wrap; gap: 8px; }
   .pick-hint { min-height: 0; color: var(--ink); font-size: 0.9375rem; font-weight: 600; }
@@ -318,18 +319,18 @@
 
   /* the sample tag */
   .sample { display: grid; gap: 16px; margin-top: 88px; }
-  .sample-grid { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); align-items: center; }
-  @media (min-width: 760px) { .sample-grid { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 48px; } }
+  .sample-grid { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  @media (min-width: 760px) { .sample-grid { grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr); gap: 48px; } }
   .tag-sample {
     display: grid; gap: 8px; align-content: start;
-    min-height: 200px; max-width: 460px; padding: 32px 28px 30px calc(var(--clip) + 24px);
+    min-height: 200px; max-width: 560px; padding: 32px 28px 30px calc(var(--clip) + 24px);
     filter: drop-shadow(0 0 0.6px var(--kraft-edge)) drop-shadow(0 2px 2px rgb(35 26 19 / 0.14)) drop-shadow(0 14px 24px -18px rgb(35 26 19 / 0.55));
   }
   @media (min-width: 760px) { .tag-sample { aspect-ratio: 2 / 1; align-content: center; } }
   .sample-kicker { font-size: 0.8125rem; font-weight: 650; color: var(--tag-muted); }
   .sample-name { font-family: var(--hand); font-weight: 700; font-size: clamp(2rem, 6vw, 2.75rem); line-height: 1.05; }
   .sample-wish { font-size: 0.9375rem; color: var(--tag-muted); }
-  .sample-note { display: grid; gap: 8px; align-content: start; }
+  .sample-note { display: grid; gap: 12px; align-content: start; }
   .sample-note .h3 { display: block; }
 
   /* questions */
@@ -349,9 +350,10 @@
 
   /* ================= ORGANIZER ================= */
   #view-organizer { padding-top: 8px; }
-  .keep-page { display: grid; gap: 8px; padding: 0 0 24px; }
-  .keep-page p { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; max-width: 62ch; }
-  .keep-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+  .keep-page { display: grid; gap: 12px; padding: 0 0 24px; }
+  .keep-page p { max-width: 62ch; }
+  .keep-actions { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+  .keep-actions .btn { flex: 1 1 auto; }
 
   .org-grid { display: grid; gap: 48px; grid-template-columns: minmax(0, 1fr); align-items: start; padding-top: 8px; }
   @media (min-width: 1000px) {
@@ -429,7 +431,7 @@
   .tag-face {
     position: absolute; inset: 0;
     display: grid; align-content: center; justify-items: center; gap: 16px;
-    padding: 40px 24px 32px calc(var(--clip) + 22px);
+    padding: 40px 24px 32px;
     text-align: center;
     backface-visibility: hidden; -webkit-backface-visibility: hidden;
     clip-path: polygon(var(--clip) 0, 100% 0, 100% 100%, 0 100%, 0 var(--clip));
@@ -489,10 +491,12 @@
   .tag-kicker { font-size: 0.8125rem; font-weight: 650; letter-spacing: 0.01em; color: var(--tag-muted); }
   .tag-name {
     font-family: var(--hand); font-weight: 700;
-    font-size: clamp(3rem, 14vw, 4rem); line-height: 1; color: var(--tag-ink);
+    line-height: 1; color: var(--tag-ink);
     overflow-wrap: anywhere; max-width: 100%;
   }
-  @media (min-width: 640px) { .tag-name { font-size: 4.5rem; } }
+  /* the revealed-name scale belongs to the back of the gift tag only (DESIGN.md) */
+  .tag-back .tag-name { font-size: clamp(3rem, 14vw, 4rem); }
+  @media (min-width: 640px) { .tag-back .tag-name { font-size: 4.5rem; } }
   .tag-back .tag-name {
     opacity: 0; transform: translateY(12px);
     transition: opacity 160ms linear 448ms, transform 160ms var(--ease) 448ms;
