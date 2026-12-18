@@ -145,14 +145,22 @@ report.flow.drawn = drawn;
 report.flow.valid = Object.keys(drawn).every((g) => drawn[g] !== g) && new Set(Object.values(drawn)).size === links.length && drawn.Tendai !== "Rufaro" && drawn.Rufaro !== "Tendai";
 
 // cover up, then re-open: the same name, no extra reveal
+// (this is also the return visit: every participant above has already unwrapped)
 await p2.goto(`${BASE}p/${links[0][1]}`, { waitUntil: "networkidle" });
 await p2.waitForSelector("#p-body:not([hidden])");
 await p2.waitForSelector("#p-tag.is-open");
 await sleep(800);
 const first = await p2.$eval("#p-recipient", (e) => e.textContent);
+report.flow.returnVisit = await p2.evaluate(() => ({
+  open: document.getElementById("p-tag").classList.contains("is-open"),
+  button: document.getElementById("p-unwrap").textContent,
+  guard: document.getElementById("p-guard").textContent,
+  guardHidden: document.getElementById("p-guard").hidden,
+}));
 await p2.click("#p-hide");
 await sleep(600);
-report.flow.covered = await p2.evaluate(() => ({ open: document.getElementById("p-tag").classList.contains("is-open"), hideHidden: document.getElementById("p-hide").hidden, focus: document.activeElement.id }));
+report.flow.covered = await p2.evaluate(() => ({ open: document.getElementById("p-tag").classList.contains("is-open"), hideHidden: document.getElementById("p-hide").hidden, focus: document.activeElement.id, button: document.getElementById("p-unwrap").textContent, guardHidden: document.getElementById("p-guard").hidden }));
+await p2.screenshot({ path: `${OUT}/flow-4b-person-return-covered.png`, fullPage: true });
 await p2.click("#p-unwrap");
 await sleep(900);
 report.flow.reopened = (await p2.$eval("#p-recipient", (e) => e.textContent)) === first;
