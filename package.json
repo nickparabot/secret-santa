@@ -2,6 +2,12 @@
   "name": "secret-santa",
   "private": true,
   "type": "module",
+  "description": "Secret Santa draws with private links. The organizer never sees the pairings.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nickparabot/secret-santa.git"
+  },
   "scripts": {
     "build": "node bin/build.mjs",
     "test": "node --test test/santa.test.mjs",
@@ -10,6 +16,7 @@
     "deploy": "bin/ci && wrangler deploy"
   },
   "devDependencies": {
-    "playwright-core": "^1.66.1"
+    "playwright-core": "^1.66.1",
+    "wrangler": "^4.176.0"
   }
 }

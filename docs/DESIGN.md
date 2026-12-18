@@ -1,12 +1,8 @@
 # Secret Santa: design direction
 
-Joan, Head of Design, 2026-12-18. This is the direction for the redesign of
-santa.muchiround.com, built from the Taste Skill 2.6 audit in `docs/TASTE_AUDIT.md`.
-The words are in `docs/COPY.md`. The visual proofs are in `docs/proofs/`
-(`home.html`, `organizer.html`, `participant.html`, rendered at 390 and 1440 in
-`docs/proofs/shots/`). Where this document and a proof disagree, the proof is newer;
-where this document and the audit disagree, the audit's "Keep" and "Hard constraints"
-win.
+The design direction for the app at santa.muchiround.com. The words are in
+`docs/COPY.md`. The screenshots in `docs/screenshots/` show the finished screens at 390,
+768 and 1440. Where this document and a screenshot disagree, the screenshot is newer.
 
 ## The idea
 
@@ -20,9 +16,8 @@ ribbon carries the product from the first screen to the reveal:
 
 Nothing else is an object. No tape, no tilted cards, no dotted table, no paper sheets.
 
-The direction was drawn with the skill's `style.mjs` (kind `dashboard`, because the home
-page is a tool, not a marketing page) and the first viable draw was kept: **worktop**,
-seed 3606343397, "Tools at the working edge". Its rules that this design follows:
+The layout follows one idea: a worktop, with the tools at the working edge. The rules
+that this design follows:
 
 - Align controls with the work. On phones, put tools below the result.
 - Repeat an identifier in list and detail.
@@ -139,7 +134,7 @@ are tabular.
 
 ## Layout
 
-The proofs are the authority; this is the order in words.
+The screenshots in `docs/screenshots/` are the authority; this is the order in words.
 
 ### Home, 390
 
@@ -249,6 +244,8 @@ The only real motion in the product. The tag is one object with two faces
 - Every dialog: focus trapped, Escape closes, focus returns to the button that opened it.
 - Every destructive action: in-page dialog, consequence in words, the verb repeated on the button ("Delete this draw").
 
-## What this moves away from
+## What the design avoids
 
-The suite object language (paper sheets on a dotted table, tape, tilted tags, chunky pressed pills, cranberry accent on grey-green) is replaced for this product by kraft, cream, one ribbon red and a single tag shape. It stays a Muchiround product in the footer and in the plainness of the words. Kuda allowed a from-scratch look for this one.
+No paper sheets on a dotted table, no tape, no tilted tags, no chunky pressed pills, no
+second accent colour. The product is kraft, cream, one ribbon red and a single tag
+shape, and the words stay plain.

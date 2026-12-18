@@ -1,8 +1,7 @@
 # Secret Santa: copy deck
 
-Joan, 2026-12-18. Every string in the app, by view, in its final wording. Linus pastes
-from here. Nothing in this file uses an em or en dash. Where a string has a variable it
-is written `${like this}`.
+Every string in the app, by view, in its final wording. Nothing in this file uses an em
+or en dash. Where a string has a variable it is written `${like this}`.
 
 ## Voice
 
