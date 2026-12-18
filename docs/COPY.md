@@ -254,7 +254,9 @@ Replaces the rows and every control that changes who is in the draw.
 | H1 | `${draw title}` |
 | Note label | From your organizer |
 | Tag button, closed | I'm `${name}`. Unwrap my name |
+| Tag button, already unwrapped | I'm `${name}`. See it again |
 | Guard | Not `${name}`? Close this page and tell your organizer. |
+| Guard, already unwrapped | (none: the line is hidden) |
 | Back kicker | You're buying for |
 | Back name | `${recipient name}` (Kalam) |
 | Brief, budget | Budget `${US$20}` |

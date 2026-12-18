@@ -650,14 +650,24 @@ function initPerson(token) {
     $("#p-brief").replaceChildren(...brief);
   };
 
+  // The front of the tag. Before the reveal it is the identity check; once the name has been
+  // seen (a return visit, or after "Cover it up") unwrapping again is just another look, and
+  // the "Not X?" line no longer has anything to prevent.
+  const syncFront = () => {
+    const seen = Boolean(data.recipient);
+    unwrapBtn.textContent = seen ? `I'm ${data.me.name}. See it again` : `I'm ${data.me.name}. Unwrap my name`;
+    const guard = $("#p-guard");
+    guard.textContent = seen ? "" : `Not ${data.me.name}? Close this page and tell your organizer.`;
+    guard.hidden = seen;
+  };
+
   const render = () => {
     const d = data.draw;
     document.title = `${d.title} · Secret Santa`;
     $("#p-title").textContent = d.title;
     $("#p-note").textContent = d.note;
     $("#p-note-wrap").hidden = !d.note;
-    unwrapBtn.textContent = `I'm ${data.me.name}. Unwrap my name`;
-    $("#p-guard").textContent = `Not ${data.me.name}? Close this page and tell your organizer.`;
+    syncFront();
     wishField.value = data.me.wishlist;
     savedWish = data.me.wishlist;
     wishStatus.textContent = "";
@@ -685,6 +695,7 @@ function initPerson(token) {
         data = { ...data, ...res };
       }
       fillRecipient(data.recipient);
+      syncFront();
       openTag(false);
     } catch (err) {
       toast(err.message);
