@@ -319,3 +319,30 @@ test("the worker rewrites only the HTML of /p and /o, and keeps them out of cach
   const png = await get("/p/og.png");
   assert.equal(await png.text(), "png", "only HTML is rewritten");
 });
+
+// ---------------------------------------------------------------- deployed topology
+// The head rewrite above only runs when the Worker runs first. wrangler.jsonc decides
+// that, and the tests above mock ASSETS, so without this the previews silently regress
+// to the home title in production (they did: run_worker_first was ["/api/*"]).
+const runWorkerFirst = (() => {
+  const raw = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
+  // wrangler.jsonc allows comments and trailing commas; strip both outside strings.
+  const json = raw
+    .replace(/("(?:[^"\\]|\\.)*")|\/\/[^\n]*/g, (_m, str) => str ?? "")
+    .replace(/,\s*([}\]])/g, "$1");
+  return JSON.parse(json).assets.run_worker_first;
+})();
+
+const runsWorkerFirst = (pathname) => {
+  if (runWorkerFirst === true) return true;
+  return (runWorkerFirst || []).some((pattern) => {
+    const re = new RegExp(`^${pattern.split("*").map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`);
+    return re.test(pathname);
+  });
+};
+
+test("the deployed topology runs the Worker first for /p/ and /o/, not just /api/", () => {
+  for (const path of ["/p/AAAAAAAAAAAAAAAAAAAAAA", "/o/AAAAAAAAAAAAAAAAAAAAAA", "/api/health"]) {
+    assert.ok(runsWorkerFirst(path), `${path} must run the Worker first (run_worker_first = ${JSON.stringify(runWorkerFirst)})`);
+  }
+});
