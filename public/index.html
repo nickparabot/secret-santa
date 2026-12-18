@@ -4,12 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
-  <title>Secret Santa · Draw names, keep the secret</title>
-  <meta name="description" content="Run a Secret Santa for family, friends or the office. Add everyone, send each person a private link, and nobody sees who drew whom.">
-  <meta name="theme-color" content="#e9efe9" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0e1613" media="(prefers-color-scheme: dark)">
-  <meta property="og:title" content="Secret Santa">
-  <meta property="og:description" content="Draw names, send private links, keep the secret.">
+  <title>Secret Santa: draw names, keep the secret</title>
+  <meta name="description" content="Add everyone, send each person a private link, and nobody (not even you) sees who drew whom.">
+  <meta name="theme-color" content="#f3ede2" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#151110" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Secret Santa: draw names, keep the secret">
+  <meta property="og:description" content="Add everyone, send each person a private link, and nobody (not even you) sees who drew whom.">
+  <meta property="og:image" content="https://santa.muchiround.com/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/fonts/bricolage-grotesque-400-800.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/kalam-700.woff2" as="font" type="font/woff2" crossorigin>
@@ -19,262 +24,283 @@
 <body>
 <!--icons-->
 <a class="skip" href="#main">Skip to content</a>
+
 <header class="top">
-  <a class="brand" href="/" aria-label="Secret Santa home"><svg class="ico"><use href="#i-gift"/></svg><span>Secret Santa</span></a>
-  <a class="btn btn-small btn-ghost" id="top-cta" href="/#create">Start a draw</a>
+  <a class="brand" href="/" aria-label="Secret Santa home">
+    <svg class="ico" aria-hidden="true"><use href="#i-gift"/></svg>
+    <span>Secret Santa</span>
+  </a>
 </header>
 
 <main id="main">
   <!-- ============ HOME ============ -->
   <section id="view-home" class="view" hidden>
-    <div class="hero wrap">
-      <div class="hero-copy">
-        <p class="kicker">for family, friends and the office</p>
-        <h1>Draw names. <em>Keep the secret.</em></h1>
-        <p class="lede">Add everyone, send each person a private link, and nobody (not even you) sees who drew whom.</p>
-        <div class="hero-ctas">
-          <a class="btn" href="#create"><svg class="ico"><use href="#i-gift"/></svg>Start a draw</a>
-        </div>
+    <div class="wrap home">
+      <div class="recall" id="recall" hidden>
+        <p class="recall-intro">Your draws on this device:</p>
+        <ul class="recall-list" id="recall-list"></ul>
       </div>
-      <div class="hero-demo">
-        <div class="paper demo-sheet">
-          <span class="tape" aria-hidden="true"></span>
-          <p class="demo-hi">Hi Tendai, this is your link.</p>
-          <div class="gift" id="demo-gift" data-demo>
-            <div class="gift-inside">
-              <p class="gift-label">You're buying for</p>
-              <p class="gift-name">Rufaro</p>
-              <div class="gift-wish"><div class="wish-box"><span class="wish-title">Their wishlist</span>A good novel, rooibos tea, warm socks</div></div>
-            </div>
-            <button class="gift-wrap" type="button" aria-label="Unwrap the demo gift">
-              <span class="gift-tag"><svg class="ico"><use href="#i-gift"/></svg>Tap to unwrap</span>
-            </button>
+
+      <div class="home-grid">
+        <div class="home-rail">
+          <h1 class="display">Who's in?</h1>
+          <p class="lede">Family, friends or the office. Type the names, or paste a list, and everyone gets their own private link.</p>
+
+          <div class="adder">
+            <label class="sr" for="f-person">Name</label>
+            <input id="f-person" placeholder="Type a name" maxlength="40" autocomplete="off" enterkeyhint="done">
+            <button class="btn btn-primary" type="button" id="add-person">Add</button>
           </div>
-          <p class="demo-foot">A demo of what each person sees.</p>
+          <p class="help">Press Enter after each name.</p>
+          <div class="rail-links">
+            <button class="link-btn" type="button" id="paste-open" aria-expanded="false" aria-controls="paste-panel">Paste a list</button>
+          </div>
+
+          <div class="paste" id="paste-panel" hidden>
+            <label class="field-label" for="paste-names">Names, one per line</label>
+            <textarea id="paste-names" rows="4" placeholder="Tendai&#10;Rufaro&#10;Chipo"></textarea>
+            <p class="help">Duplicates are skipped.</p>
+            <div class="row-actions">
+              <button class="btn btn-primary" type="button" id="paste-add">Add names</button>
+              <button class="btn btn-quiet" type="button" id="paste-cancel">Cancel</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="home-work">
+          <section class="block" aria-label="People in this draw">
+            <p class="count" id="people-count">Nobody yet. You need at least 3 people.</p>
+            <ul class="tag-list" id="people-list"></ul>
+            <p class="err" id="people-err" hidden></p>
+          </section>
+
+          <section class="block" id="apart-block" hidden aria-labelledby="apart-h">
+            <h2 class="h3" id="apart-h">Keep apart <span class="opt">optional</span></h2>
+            <p class="help">Tap two people who should not draw each other, like a couple.</p>
+            <div class="pick-row" id="apart-pick"></div>
+            <p class="pick-hint" id="apart-hint" aria-live="polite"></p>
+            <ul class="pair-list" id="apart-list"></ul>
+            <p class="err" id="apart-err" hidden></p>
+          </section>
+
+          <section class="block" aria-labelledby="details-h">
+            <h2 class="h3" id="details-h">Details <span class="opt">optional</span></h2>
+            <div class="grid2">
+              <div class="field">
+                <label for="f-budget">Budget</label>
+                <input id="f-budget" maxlength="40" autocomplete="off" placeholder="For example US$20, or R300.">
+              </div>
+              <div class="field">
+                <label for="f-date">Gift exchange day</label>
+                <input id="f-date" type="date">
+              </div>
+            </div>
+            <div class="field">
+              <label for="f-note">Note to everyone</label>
+              <textarea id="f-note" rows="2" maxlength="500" placeholder="Where you'll swap gifts, dress code, anything people should know."></textarea>
+            </div>
+            <div class="field">
+              <label for="f-title">Name of this draw</label>
+              <input id="f-title" maxlength="60" autocomplete="off" value="Secret Santa 2026">
+              <p class="err" id="f-title-err" hidden></p>
+            </div>
+          </section>
+
+          <div class="draw-row">
+            <button class="btn btn-primary btn-big" type="button" id="create-submit">Draw names</button>
+            <p class="help">Names are drawn at random the moment you press this. Nobody needs an account.</p>
+          </div>
+          <p class="form-error" id="create-error" role="alert" hidden></p>
         </div>
       </div>
+
+      <section class="sample" aria-labelledby="sample-h">
+        <h2 class="h2" id="sample-h">What each person gets</h2>
+        <div class="sample-grid">
+          <div class="tag tag-sample">
+            <span class="sample-kicker">You're buying for</span>
+            <span class="sample-name">Rufaro</span>
+            <span class="sample-wish">Their wishlist: a good novel, rooibos tea, warm socks</span>
+          </div>
+          <div class="sample-note">
+            <p class="h3">A sample, not a real link</p>
+            <p class="help">Each person gets their own link. Only they see who they're buying for.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="qa" aria-labelledby="qa-h">
+        <h2 class="h2" id="qa-h">Questions</h2>
+        <dl class="qa-grid">
+          <div><dt>Can the organizer see who drew whom?</dt><dd>No. Your page shows each person's link and whether they have opened it. The pairings never appear anywhere.</dd></div>
+          <div><dt>Will anyone get themselves?</dt><dd>Never. Everyone gives one gift and gets one, and nobody draws their own name.</dd></div>
+          <div><dt>Someone forgot to join?</dt><dd>Add or remove people any time before the first person unwraps. The names are drawn again, and the links stay the same.</dd></div>
+          <div><dt>Do people need to sign up?</dt><dd>No accounts, no emails. A private link is all anyone needs. You can delete the whole draw when you're done.</dd></div>
+        </dl>
+      </section>
     </div>
-
-    <section class="how wrap" aria-labelledby="how-h">
-      <h2 id="how-h">Three things to do, then it runs itself.</h2>
-      <ol class="tags">
-        <li class="tag tag-a"><div class="tag-body">
-          <svg class="ico"><use href="#i-users-three"/></svg>
-          <h3>Add everyone</h3>
-          <p>Type the names, set a budget and a date. Keep couples apart if you like.</p>
-        </div></li>
-        <li class="tag tag-b"><div class="tag-body">
-          <svg class="ico"><use href="#i-share-network"/></svg>
-          <h3>Send each link</h3>
-          <p>Everyone gets their own private link. Share it on WhatsApp in one tap.</p>
-        </div></li>
-        <li class="tag tag-c"><div class="tag-body">
-          <svg class="ico"><use href="#i-eye"/></svg>
-          <h3>They unwrap</h3>
-          <p>Each person sees only their own name to buy for, plus that person's wishlist.</p>
-        </div></li>
-      </ol>
-    </section>
-
-    <section class="create wrap" id="create" aria-labelledby="create-h">
-      <form class="paper sheet" id="create-form" novalidate>
-        <span class="tape" aria-hidden="true"></span>
-        <h2 id="create-h">Start a draw</h2>
-        <p class="form-error" id="create-error" role="alert" hidden></p>
-
-        <fieldset>
-          <legend>The basics</legend>
-          <div class="field">
-            <label for="f-title">Name of your draw</label>
-            <input id="f-title" name="title" maxlength="60" autocomplete="off" required aria-describedby="f-title-err">
-            <p class="err" id="f-title-err" hidden></p>
-          </div>
-          <div class="row2">
-            <div class="field">
-              <label for="f-budget">Budget <span class="opt">optional</span></label>
-              <input id="f-budget" name="budget" maxlength="40" autocomplete="off" aria-describedby="f-budget-help">
-              <p class="help" id="f-budget-help">For example US$20, or R300.</p>
-            </div>
-            <div class="field">
-              <label for="f-date">Gift exchange day <span class="opt">optional</span></label>
-              <input id="f-date" name="date" type="date" aria-describedby="f-date-err">
-              <p class="err" id="f-date-err" hidden></p>
-            </div>
-          </div>
-          <div class="field">
-            <label for="f-note">Note to everyone <span class="opt">optional</span></label>
-            <textarea id="f-note" name="note" rows="2" maxlength="500" aria-describedby="f-note-help"></textarea>
-            <p class="help" id="f-note-help">Where you'll swap gifts, dress code, anything people should know.</p>
-          </div>
-        </fieldset>
-
-        <fieldset>
-          <legend>Who's in? <span class="count" id="people-count">0 people</span></legend>
-          <div class="field">
-            <label for="f-person">Add a name</label>
-            <div class="adder">
-              <input id="f-person" maxlength="40" autocomplete="off" enterkeyhint="done" aria-describedby="f-person-help f-people-err">
-              <button class="btn btn-small" type="button" id="add-person"><svg class="ico"><use href="#i-plus"/></svg>Add</button>
-            </div>
-            <p class="help" id="f-person-help">Press Enter after each name. You can also paste a list, one name per line. Include yourself if you're taking part.</p>
-            <p class="err" id="f-people-err" hidden></p>
-          </div>
-          <ul class="chips" id="people-list" aria-label="People in this draw"></ul>
-          <p class="empty" id="people-empty">Nobody yet. You need at least 3 people.</p>
-        </fieldset>
-
-        <fieldset id="apart-fieldset">
-          <legend>Keep apart <span class="opt">optional</span></legend>
-          <p class="help">Stop two people from drawing each other, like couples or housemates who already swap gifts.</p>
-          <div class="apart-picker">
-            <label class="sr" for="f-apart-a">First person</label>
-            <select id="f-apart-a"></select>
-            <span class="amp">and</span>
-            <label class="sr" for="f-apart-b">Second person</label>
-            <select id="f-apart-b"></select>
-            <button class="btn btn-small btn-ghost" type="button" id="add-apart"><svg class="ico"><use href="#i-plus"/></svg>Keep apart</button>
-          </div>
-          <ul class="pairs" id="apart-list"></ul>
-          <p class="err" id="f-apart-err" hidden></p>
-        </fieldset>
-
-        <div class="submit-row">
-          <button class="btn btn-big" type="submit" id="create-submit"><svg class="ico"><use href="#i-sparkle"/></svg>Draw names</button>
-          <p class="help">Names are drawn at random the moment you press this. Nobody needs an account.</p>
-        </div>
-      </form>
-    </section>
-
-    <section class="faq wrap" aria-labelledby="faq-h">
-      <h2 id="faq-h">How the secret stays secret</h2>
-      <dl class="faq-grid">
-        <div><dt>Can the organizer see who drew whom?</dt><dd>No. Your page shows each person's link and whether they've opened it. The pairings never appear anywhere.</dd></div>
-        <div><dt>Will anyone get themselves?</dt><dd>Never. Everyone gives exactly one gift and gets exactly one, and nobody draws their own name.</dd></div>
-        <div><dt>Someone forgot to join?</dt><dd>Add or remove people any time before the first person unwraps. Names are drawn again, and the links stay the same.</dd></div>
-        <div><dt>Do people need to sign up?</dt><dd>No accounts, no emails. A private link is all anyone needs. You can delete the whole draw when you're done.</dd></div>
-      </dl>
-    </section>
   </section>
 
   <!-- ============ ORGANIZER ============ -->
-  <section id="view-organizer" class="view wrap narrow" hidden>
+  <section id="view-organizer" class="view wrap" hidden>
     <div class="loading" id="org-loading" aria-live="polite">
-      <div class="skel skel-title"></div><div class="skel skel-line"></div><div class="skel skel-block"></div>
+      <div class="skel skel-title"></div>
+      <div class="skel skel-line"></div>
+      <div class="skel skel-block"></div>
     </div>
-    <div id="org-body" hidden>
-      <div class="notice" id="org-bookmark">
-        <svg class="ico"><use href="#i-lock-simple"/></svg>
-        <div>
-          <p><strong>This is your organizer page.</strong> Bookmark it or copy the link. It's the only way back here.</p>
-          <button class="btn btn-small btn-ghost" type="button" id="copy-org"><svg class="ico"><use href="#i-copy"/></svg>Copy organizer link</button>
-        </div>
-      </div>
 
-      <header class="paper sheet org-head">
-        <span class="tape" aria-hidden="true"></span>
-        <p class="kicker">you're organizing</p>
-        <h1 id="org-title"></h1>
-        <ul class="meta" id="org-meta"></ul>
-        <p class="org-note" id="org-note" hidden></p>
-        <p class="progress" id="org-progress"></p>
+    <div id="org-body" hidden>
+      <header class="draw-head">
+        <h1 class="title" id="org-title"></h1>
+        <p class="meta-line" id="org-meta"></p>
+        <p class="note" id="org-note" hidden></p>
       </header>
 
-      <section class="paper sheet" aria-labelledby="links-h">
-        <h2 id="links-h">Send everyone their link</h2>
-        <p class="help">Send each person <strong>their own</strong> link privately. Don't open the links yourself: the first person to tap "unwrap" on a link sees the name.</p>
-        <ul class="people" id="org-people"></ul>
-      </section>
-
-      <section class="paper sheet" aria-labelledby="manage-h">
-        <h2 id="manage-h">Make changes</h2>
-        <p class="locked" id="org-locked" hidden></p>
-        <div id="org-editors">
-          <div class="field">
-            <label for="o-person">Add someone</label>
-            <div class="adder">
-              <input id="o-person" maxlength="40" autocomplete="off" enterkeyhint="done">
-              <button class="btn btn-small" type="button" id="o-add-person"><svg class="ico"><use href="#i-plus"/></svg>Add</button>
-            </div>
-            <p class="help">Adding or removing someone re-draws the names. Links you've already sent keep working.</p>
-          </div>
-          <div class="field">
-            <p class="label">Keep apart</p>
-            <div class="apart-picker">
-              <label class="sr" for="o-apart-a">First person</label>
-              <select id="o-apart-a"></select>
-              <span class="amp">and</span>
-              <label class="sr" for="o-apart-b">Second person</label>
-              <select id="o-apart-b"></select>
-              <button class="btn btn-small btn-ghost" type="button" id="o-add-apart"><svg class="ico"><use href="#i-plus"/></svg>Keep apart</button>
-            </div>
-            <ul class="pairs" id="o-apart-list"></ul>
-          </div>
-          <div class="field">
-            <button class="btn btn-small btn-ghost" type="button" id="o-redraw"><svg class="ico"><use href="#i-arrows-clockwise"/></svg>Re-draw names</button>
-          </div>
+      <section class="keep-page" aria-label="Keep this page">
+        <p>This page is the only way back to this draw, so save the link somewhere you'll find it.</p>
+        <div class="keep-actions">
+          <a class="btn btn-ghost" id="org-wa" href="#" target="_blank" rel="noopener noreferrer">
+            <svg class="ico" aria-hidden="true"><use href="#i-whatsapp-logo"/></svg>Send it to myself on WhatsApp
+          </a>
+          <button class="btn btn-ghost" type="button" id="org-copy">Copy link</button>
         </div>
-        <p class="form-error" id="org-error" role="alert" hidden></p>
-
-        <details class="edit-details">
-          <summary><svg class="ico"><use href="#i-note-pencil"/></svg>Edit name, budget, date or note</summary>
-          <form id="details-form" novalidate>
-            <div class="field"><label for="d-title">Name of your draw</label><input id="d-title" maxlength="60" required></div>
-            <div class="row2">
-              <div class="field"><label for="d-budget">Budget</label><input id="d-budget" maxlength="40"></div>
-              <div class="field"><label for="d-date">Gift exchange day</label><input id="d-date" type="date"></div>
-            </div>
-            <div class="field"><label for="d-note">Note to everyone</label><textarea id="d-note" rows="2" maxlength="500"></textarea></div>
-            <button class="btn btn-small" type="submit"><svg class="ico"><use href="#i-check"/></svg>Save details</button>
-          </form>
-        </details>
-
-        <details class="edit-details danger">
-          <summary><svg class="ico"><use href="#i-trash"/></svg>Delete this draw</summary>
-          <p class="help">This deletes every link and wishlist for good. Do it after the gift exchange.</p>
-          <button class="btn btn-small btn-danger" type="button" id="o-delete"><svg class="ico"><use href="#i-trash"/></svg>Delete for everyone</button>
-        </details>
+        <p class="help" id="org-device-line">Saved on this device too: your draws are on the home page.</p>
       </section>
+
+      <div class="org-grid">
+        <section class="links-block" aria-labelledby="links-h">
+          <div class="section-head">
+            <h2 class="h2" id="links-h">Everyone's links</h2>
+            <p class="progress" id="org-progress"></p>
+          </div>
+          <div class="meter" id="org-meter" aria-hidden="true"></div>
+          <p class="help">Sent is remembered on this device. Unwrapped comes from the server.</p>
+          <p class="rule-line" id="org-rule">Don't open a link yourself. Whoever opens it first sees the name, and after that you can't add or remove people.</p>
+
+          <ul class="people" id="org-people"></ul>
+
+          <div class="locked" id="org-locked" hidden></div>
+
+          <div class="list-actions">
+            <button class="btn btn-quiet" type="button" id="org-edit">Edit the list</button>
+          </div>
+        </section>
+
+        <aside class="org-side" id="org-side">
+          <section class="side-block" id="o-add-block" aria-labelledby="add-h">
+            <h2 class="h3" id="add-h">Add someone</h2>
+            <div class="adder">
+              <label class="sr" for="o-person">Name</label>
+              <input id="o-person" placeholder="Type a name" maxlength="40" autocomplete="off" enterkeyhint="done">
+              <button class="btn btn-primary" type="button" id="o-add-person">Add</button>
+            </div>
+            <p class="help">Adding or removing someone redraws the names. Links you have already sent keep working.</p>
+          </section>
+
+          <section class="side-block" id="o-apart-block" aria-labelledby="o-apart-h">
+            <h2 class="h3" id="o-apart-h">Keep apart <span class="opt">optional</span></h2>
+            <p class="help">Tap two people who should not draw each other.</p>
+            <div class="pick-row" id="o-apart-pick"></div>
+            <p class="pick-hint" id="o-apart-hint" aria-live="polite"></p>
+            <ul class="pair-list" id="o-apart-list"></ul>
+          </section>
+
+          <section class="side-block" id="o-redraw-block">
+            <button class="btn btn-ghost" type="button" id="o-redraw">Redraw names</button>
+            <p class="help">Every pairing changes and the links stay the same. Only before the first person unwraps.</p>
+          </section>
+
+          <details class="disc" id="o-details">
+            <summary>
+              <svg class="ico" aria-hidden="true"><use href="#i-note-pencil"/></svg>Edit the draw's details
+            </summary>
+            <div class="inside">
+              <div class="field"><label for="d-title">Name of this draw</label><input id="d-title" maxlength="60"></div>
+              <div class="grid2">
+                <div class="field"><label for="d-budget">Budget</label><input id="d-budget" maxlength="40"></div>
+                <div class="field"><label for="d-date">Gift exchange day</label><input id="d-date" type="date"></div>
+              </div>
+              <div class="field"><label for="d-note">Note to everyone</label><textarea id="d-note" rows="2" maxlength="500"></textarea></div>
+              <div><button class="btn btn-primary" type="button" id="d-save">Save details</button></div>
+            </div>
+          </details>
+
+          <details class="disc danger" id="o-delete-block">
+            <summary>
+              <svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg>Delete this draw
+            </summary>
+            <div class="inside">
+              <p class="help">This deletes every link and wishlist for good. Do it after the gift exchange.</p>
+              <div class="row-actions">
+                <button class="btn btn-danger" type="button" id="o-delete">Delete this draw</button>
+                <button class="btn btn-ghost" type="button" id="org-forget">Remove from this device</button>
+              </div>
+            </div>
+          </details>
+
+          <p class="form-error" id="org-error" role="alert" hidden></p>
+        </aside>
+      </div>
     </div>
   </section>
 
   <!-- ============ PARTICIPANT ============ -->
   <section id="view-person" class="view wrap narrow" hidden>
     <div class="loading" id="p-loading" aria-live="polite">
-      <div class="skel skel-title"></div><div class="skel skel-gift"></div>
+      <div class="skel skel-title"></div>
+      <div class="skel skel-gift"></div>
     </div>
+
     <div id="p-body" hidden>
-      <header class="p-head">
-        <p class="kicker" id="p-hi"></p>
-        <h1 id="p-title"></h1>
-        <ul class="meta" id="p-meta"></ul>
+      <header class="draw-head">
+        <h1 class="title" id="p-title"></h1>
+        <p class="note" id="p-note-wrap" hidden><span class="note-label">From your organizer</span><span id="p-note"></span></p>
       </header>
 
-      <div class="paper sheet p-gift-sheet">
-        <div class="gift gift-big" id="p-gift">
-          <div class="gift-inside" aria-live="polite">
-            <p class="gift-label">You're buying for</p>
-            <p class="gift-name" id="p-recipient"></p>
-            <div class="gift-wish" id="p-recipient-wish"></div>
+      <section class="reveal-wrap" aria-label="Your name">
+        <div class="tag-object" id="p-tag">
+          <div class="tag-flip">
+            <div class="tag-face tag-front" id="p-front">
+              <div class="wrapping" aria-hidden="true">
+                <span class="ribbon-band"></span>
+                <svg class="bow" viewBox="0 0 200 150" aria-hidden="true">
+                  <path class="bow-tail" d="M97 66 74 146l18-7 9-38Z"/>
+                  <path class="bow-tail" d="M103 66l23 80-18-7-9-38Z"/>
+                  <path class="bow-loop" d="M100 58C84 24 30 8 18 38c-12 30 40 44 82 20Z"/>
+                  <path class="bow-loop" d="M100 58c16-34 70-50 82-20 12 30-40 44-82 20Z"/>
+                  <path class="bow-fold" d="M100 58C88 40 56 28 36 32c14 12 42 22 64 26Z"/>
+                  <path class="bow-fold" d="M100 58c12-18 44-30 64-26-14 12-42 22-64 26Z"/>
+                  <path class="bow-knot" d="M100 46c-12 0-20 6-20 12s8 12 20 12 20-6 20-12-8-12-20-12Z"/>
+                </svg>
+              </div>
+              <button class="btn btn-primary btn-big" type="button" id="p-unwrap"></button>
+              <p class="under-tag" id="p-guard"></p>
+            </div>
+            <div class="tag-face tag-back" id="p-back">
+              <p class="tag-kicker">You're buying for</p>
+              <p class="tag-name" id="p-recipient" tabindex="-1"></p>
+              <ul class="tag-brief" id="p-brief"></ul>
+            </div>
           </div>
-          <button class="gift-wrap" type="button" id="p-unwrap">
-            <span class="gift-tag"><svg class="ico"><use href="#i-gift"/></svg><span id="p-unwrap-label">Tap to unwrap</span></span>
-          </button>
         </div>
-        <div class="gift-actions">
-          <button class="btn btn-small btn-ghost" type="button" id="p-hide" hidden><svg class="ico"><use href="#i-eye-slash"/></svg>Cover it up</button>
-          <p class="help secret-hint"><svg class="ico"><use href="#i-lock-simple"/></svg>This link is only for you. Don't forward it.</p>
+        <p class="sr" id="p-announce" aria-live="polite"></p>
+        <div class="reveal-controls">
+          <button class="btn btn-ghost" type="button" id="p-hide" hidden>Cover it up</button>
         </div>
-      </div>
+      </section>
 
-      <p class="org-note paper sheet" id="p-note" hidden></p>
+      <section class="wish-panel" id="their-wish-panel" hidden aria-labelledby="their-wish-h">
+        <h2 class="h2" id="their-wish-h"></h2>
+        <p class="wish-text" id="their-wish"></p>
+      </section>
 
-      <form class="paper sheet" id="wish-form" novalidate>
-        <h2>Your wishlist</h2>
-        <p class="help" id="wish-help">Your Secret Santa sees this when they unwrap your name. Give them a few ideas, sizes or things you'd rather not get.</p>
+      <form class="wish-form" id="wish-form" novalidate>
+        <h2 class="h2">Your wishlist</h2>
+        <p class="help">Your Santa sees this when they open your name. Ideas, sizes, or things you'd rather not get.</p>
         <label class="sr" for="p-wishlist">Your wishlist</label>
-        <textarea id="p-wishlist" rows="4" maxlength="1000" aria-describedby="wish-help wish-status"></textarea>
-        <div class="wish-row">
-          <button class="btn btn-small" type="submit" id="wish-save"><svg class="ico"><use href="#i-check"/></svg>Save wishlist</button>
+        <textarea id="p-wishlist" rows="4" maxlength="1000" placeholder="A good novel, rooibos tea, socks (size 8)"></textarea>
+        <div class="save-row">
+          <button class="btn btn-primary" type="submit" id="wish-save">Save wishlist</button>
           <p class="status" id="wish-status" role="status"></p>
         </div>
       </form>
@@ -283,19 +309,31 @@
 
   <!-- ============ ERROR ============ -->
   <section id="view-error" class="view wrap narrow" hidden>
-    <div class="paper sheet">
-      <span class="tape" aria-hidden="true"></span>
-      <svg class="ico big-ico"><use href="#i-warning-circle"/></svg>
+    <div class="error-card">
+      <svg class="ico big-ico" aria-hidden="true"><use href="#i-warning-circle"/></svg>
       <h1 id="err-title">That link doesn't work</h1>
       <p id="err-body"></p>
-      <a class="btn btn-small" href="/">Go to the start</a>
+      <a class="btn btn-ghost" href="/">Go to the start</a>
     </div>
   </section>
 </main>
 
-<footer class="foot wrap">
+<footer class="foot wrap" id="foot">
   <p>Secret Santa by <a href="https://muchiround.com">Muchiround</a>. No accounts, no ads, no tracking.</p>
+  <a class="foot-link" id="foot-link" href="/" hidden></a>
 </footer>
+
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<dialog class="dialog" id="dialog" aria-labelledby="dialog-title">
+  <form method="dialog" class="dialog-inner">
+    <h2 id="dialog-title"></h2>
+    <p id="dialog-body"></p>
+    <div class="dialog-actions">
+      <button class="btn btn-ghost" value="cancel" id="dialog-cancel">Cancel</button>
+      <button class="btn btn-danger" value="ok" id="dialog-ok"></button>
+    </div>
+  </form>
+</dialog>
 </body>
 </html>

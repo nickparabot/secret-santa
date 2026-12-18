@@ -36,6 +36,22 @@ export async function sha256(text) {
 }
 const TOKEN_RE = /^[A-Za-z0-9_-]{16,64}$/;
 
+// Private links share one generic preview: never a name, never a draw title.
+const PRIVATE_HEADS = {
+  p: { title: "Your Secret Santa link", description: "Open it to see who you're buying for." },
+  o: { title: "Your Secret Santa organizer page", description: "Send everyone their private link and see who has unwrapped." },
+};
+
+export function privateHead(html, kind) {
+  const head = PRIVATE_HEADS[kind];
+  if (!head) return html;
+  return html
+    .replace(/<title>[^<]*<\/title>/, `<title>${head.title}</title>`)
+    .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${head.description}">`)
+    .replace(/<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${head.title}">`)
+    .replace(/<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${head.description}">`);
+}
+
 async function readJson(request, max = 20_000) {
   const type = request.headers.get("content-type") || "";
   if (!type.includes("application/json")) throw new HttpError(415, "Send JSON.");
@@ -321,6 +337,14 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/")) return handleApi(request, env);
-    return env.ASSETS.fetch(request);
+    const res = await env.ASSETS.fetch(request);
+    const m = request.method === "GET" && url.pathname.match(/^\/(p|o)\//);
+    if (!m || !(res.headers.get("content-type") || "").includes("text/html")) return res;
+    const headers = new Headers(res.headers);
+    headers.delete("content-length");
+    headers.delete("content-encoding");
+    headers.set("x-robots-tag", "noindex, nofollow");
+    headers.set("cache-control", "no-store");
+    return new Response(privateHead(await res.text(), m[1]), { status: res.status, headers });
   },
 };

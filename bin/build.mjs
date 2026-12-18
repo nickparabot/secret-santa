@@ -17,7 +17,7 @@ for (const entry of readdirSync(pub)) {
 
 let html = readFileSync(join(pub, "index.html"), "utf8");
 const js = readFileSync(join(pub, "app.js"), "utf8");
-const used = new Set([...html.matchAll(/#i-([a-z-]+)/g)].map((m) => m[1]));
+const used = new Set([...`${html}\n${js}`.matchAll(/#i-([a-z-]+)/g)].map((m) => m[1]));
 for (const m of js.matchAll(/icon\(\s*(?:[^)]*?\?\s*)?"([a-z-]+)"(?:\s*:\s*"([a-z-]+)")?/g)) { used.add(m[1]); if (m[2]) used.add(m[2]); }
 const missing = [];
 const symbols = [...used].sort().map((name) => {

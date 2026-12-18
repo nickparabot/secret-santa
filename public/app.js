@@ -1,6 +1,6 @@
 // Secret Santa front end. One page, three views chosen by path:
-//   /            create a draw
-//   /o/:token    organizer page (links + who has opened, never the pairings)
+//   /            add names, set the details, draw
+//   /o/:token    organizer page (links and who has opened, never the pairings)
 //   /p/:token    participant page (unwrap your name, write your wishlist)
 const $ = (sel, root = document) => root.querySelector(sel);
 const el = (tag, props = {}, ...kids) => {
@@ -15,18 +15,9 @@ const el = (tag, props = {}, ...kids) => {
   for (const kid of kids.flat()) if (kid != null) n.append(kid);
   return n;
 };
-const SVG = "http://www.w3.org/2000/svg";
-const icon = (name) => {
-  const s = document.createElementNS(SVG, "svg");
-  s.setAttribute("class", "ico");
-  s.setAttribute("aria-hidden", "true");
-  const u = document.createElementNS(SVG, "use");
-  u.setAttribute("href", `#i-${name}`);
-  s.append(u);
-  return s;
-};
 const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+// ------------------------------------------------------------------ small helpers
 async function api(path, { method = "GET", body } = {}) {
   let res;
   try {
@@ -51,7 +42,7 @@ function toast(msg) {
   t.textContent = msg;
   t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (t.hidden = true), 2600);
+  toastTimer = setTimeout(() => (t.hidden = true), 3200);
 }
 
 async function copyText(text) {
@@ -63,7 +54,8 @@ async function copyText(text) {
     ta.value = text;
     document.body.append(ta);
     ta.select();
-    const ok = document.execCommand("copy");
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch { ok = false; }
     ta.remove();
     return ok;
   }
@@ -72,102 +64,227 @@ async function copyText(text) {
 function formatDate(iso) {
   if (!iso) return "";
   const d = new Date(`${iso}T12:00:00`);
-  return d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+  return `${d.toLocaleDateString("en-GB", { weekday: "short" })} ${d.getDate()} ${d.toLocaleDateString("en-GB", { month: "short" })} ${d.getFullYear()}`;
 }
 
-function metaItems(draw) {
-  const items = [];
-  if (draw.budget) items.push(el("li", {}, icon("wallet"), `Budget ${draw.budget}`));
-  if (draw.date) items.push(el("li", {}, icon("calendar-blank"), formatDate(draw.date)));
-  return items;
+function daysLeft(iso) {
+  if (!iso) return "";
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const day = new Date(`${iso}T00:00:00`);
+  const diff = Math.round((day - today) / 86400000);
+  if (Number.isNaN(diff) || diff < 0) return "";
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Tomorrow";
+  return `${diff} days left`;
 }
 
-function showView(id) {
-  for (const v of document.querySelectorAll(".view")) v.hidden = v.id !== id;
-  $("#top-cta").hidden = id === "view-home";
+// ------------------------------------------------------------------ this device (localStorage only)
+const LS_DRAWS = "secret-santa.draws";
+const lsSent = (token) => `secret-santa.sent.${token}`;
+function read(key, fallback) {
+  try { const v = JSON.parse(localStorage.getItem(key)); return v ?? fallback; } catch { return fallback; }
+}
+function write(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode: it just won't persist */ }
+}
+function savedDraws() {
+  const list = read(LS_DRAWS, []);
+  return Array.isArray(list) ? list.filter((d) => d && d.token && d.title) : [];
+}
+function saveDraw(token, title) {
+  const list = savedDraws().filter((d) => d.token !== token);
+  list.unshift({ token, title, at: Date.now() });
+  write(LS_DRAWS, list.slice(0, 20));
+}
+function forgetDraw(token) {
+  write(LS_DRAWS, savedDraws().filter((d) => d.token !== token));
+  try { localStorage.removeItem(lsSent(token)); } catch { /* nothing to remove */ }
+}
+function sentPeople(token) {
+  const list = read(lsSent(token), []);
+  return new Set(Array.isArray(list) ? list : []);
+}
+function markSent(token, id) {
+  const set = sentPeople(token);
+  set.add(id);
+  write(lsSent(token), [...set]);
 }
 
+// ------------------------------------------------------------------ views
+function showView(name) {
+  for (const v of document.querySelectorAll(".view")) v.hidden = v.id !== `view-${name}`;
+}
+function setFootLink(text, href) {
+  const a = $("#foot-link");
+  a.hidden = !text;
+  a.textContent = text || "";
+  if (href) a.href = href;
+}
 function showError(title, body) {
   $("#err-title").textContent = title;
-  $("#err-body").textContent = body;
-  showView("view-error");
+  $("#err-body").textContent = body || "";
+  showView("error");
   document.title = `${title} · Secret Santa`;
+  setFootLink(null);
+}
+function setError(node, message) {
+  if (!node) return;
+  node.textContent = message || "";
+  node.hidden = !message;
 }
 
-function setFieldError(input, errEl, message) {
-  if (!errEl) return;
-  errEl.textContent = message || "";
-  errEl.hidden = !message;
-  if (input) input.setAttribute("aria-invalid", message ? "true" : "false");
-}
-
-// ------------------------------------------------------------------ gift (shared by demo + participant)
-function openGift(gift) {
-  gift.classList.add("is-open");
-  const wrap = $(".gift-wrap", gift);
-  wrap.setAttribute("aria-hidden", "true");
-  wrap.tabIndex = -1;
-}
-function closeGift(gift) {
-  gift.classList.remove("is-open");
-  const wrap = $(".gift-wrap", gift);
-  wrap.removeAttribute("aria-hidden");
-  wrap.tabIndex = 0;
-}
-
-// ------------------------------------------------------------------ home / create
-function initHome() {
-  showView("view-home");
-  const demo = $("#demo-gift");
-  $(".gift-wrap", demo).addEventListener("click", () => {
-    openGift(demo);
-    setTimeout(() => closeGift(demo), 4200);
+// In-page confirmation. Consequence in words, the verb repeated on the button, focus back afterwards.
+function ask({ title, body, okLabel, cancelLabel = "Cancel", danger = true }) {
+  return new Promise((resolve) => {
+    const dlg = $("#dialog");
+    const opener = document.activeElement;
+    $("#dialog-title").textContent = title;
+    $("#dialog-body").textContent = body;
+    const ok = $("#dialog-ok");
+    ok.textContent = okLabel;
+    ok.className = `btn ${danger ? "btn-danger" : "btn-primary"}`;
+    $("#dialog-cancel").textContent = cancelLabel;
+    const done = () => {
+      dlg.removeEventListener("close", done);
+      resolve(dlg.returnValue === "ok");
+      if (opener && typeof opener.focus === "function") opener.focus();
+    };
+    dlg.addEventListener("close", done);
+    dlg.returnValue = "";
+    dlg.showModal();
+    $("#dialog-cancel").focus();
   });
+}
+
+// ------------------------------------------------------------------ home
+function initHome() {
+  showView("home");
+  document.title = "Secret Santa: draw names, keep the secret";
+  setFootLink(null);
 
   const people = [];
-  const apart = []; // pairs of names
+  const apart = [];
+  let pick = [];
   const input = $("#f-person");
   const list = $("#people-list");
-  const peopleErr = $("#f-people-err");
+  const count = $("#people-count");
+  const peopleErr = $("#people-err");
+  const apartErr = $("#apart-err");
+  const apartHint = $("#apart-hint");
+  const titleField = $("#f-title");
 
-  const render = () => {
-    list.replaceChildren(
-      ...people.map((name) =>
-        el("li", { class: "chip" }, el("span", { text: name }),
-          el("button", { type: "button", "aria-label": `Remove ${name}`, onclick: () => remove(name) }, icon("x"))),
-      ),
-    );
-    $("#people-empty").hidden = people.length > 0;
-    $("#people-count").textContent = `${people.length} ${people.length === 1 ? "person" : "people"}`;
-    for (const sel of [$("#f-apart-a"), $("#f-apart-b")]) {
-      const prev = sel.value;
-      sel.replaceChildren(el("option", { value: "", text: "Choose someone" }), ...people.map((n) => el("option", { value: n, text: n })));
-      if (people.includes(prev)) sel.value = prev;
-    }
-    $("#apart-fieldset").hidden = people.length < 3;
-    $("#apart-list").replaceChildren(
-      ...apart.map(([a, b], i) =>
-        el("li", {}, el("span", { text: `${a} and ${b} won't draw each other` }),
-          el("button", { type: "button", "aria-label": `Stop keeping ${a} and ${b} apart`, onclick: () => { apart.splice(i, 1); render(); } }, icon("x"))),
+  const renderRecall = () => {
+    const draws = savedDraws();
+    $("#recall").hidden = draws.length === 0;
+    $("#recall-list").replaceChildren(
+      ...draws.map((d) =>
+        el("li", {},
+          el("strong", { text: d.title }),
+          el("a", { href: `/o/${d.token}` }, "Open"),
+          el("button", {
+            class: "link-btn", type: "button",
+            onclick: () => { forgetDraw(d.token); renderRecall(); toast("Removed from this device."); },
+          }, "Remove from this device"),
+        ),
       ),
     );
   };
-  const remove = (name) => {
+
+  const apartExists = (a, b) => apart.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
+
+  const renderApart = () => {
+    $("#apart-block").hidden = people.length < 2;
+    $("#apart-pick").replaceChildren(
+      ...people.map((name) =>
+        el("button", {
+          class: "tag tag-btn", type: "button", "aria-pressed": pick.includes(name) ? "true" : "false",
+          "aria-label": name, onclick: () => tapApart(name),
+        }, name),
+      ),
+    );
+    $("#apart-list").replaceChildren(
+      ...apart.map(([a, b]) =>
+        el("li", { class: "pair-line" },
+          el("span", { text: `${a} and ${b} won't draw each other` }),
+          el("button", {
+            class: "remove", type: "button", "aria-label": "Remove this pair",
+            onclick: () => { apart.splice(apart.findIndex(([x, y]) => x === a && y === b), 1); renderApart(); },
+          }, el("svg", { class: "ico", "aria-hidden": "true" }, el("use", { href: "#i-x" }))),
+        ),
+      ),
+    );
+    if (pick.length === 1) apartHint.textContent = `${pick[0]} selected. Now tap the second person.`;
+    else if (!pick.length) apartHint.textContent = "";
+  };
+
+  const tapApart = (name) => {
+    setError(apartErr, "");
+    if (pick.includes(name)) {
+      pick = pick.filter((n) => n !== name);
+      renderApart();
+      return;
+    }
+    pick.push(name);
+    if (pick.length === 2) {
+      const [a, b] = pick;
+      if (apartExists(a, b)) setError(apartErr, "Those two are already kept apart.");
+      else apart.push([a, b]);
+      pick = [];
+    }
+    renderApart();
+  };
+
+  // Decorative kraft tags so an empty list still shows the product's one object.
+  const emptyTag = (label) =>
+    el("li", { class: "tag-row", "aria-hidden": "true" },
+      el("span", { class: "tag tag-empty" }, label ? el("span", { class: "tag-name", text: label }) : null),
+    );
+
+  const renderPeople = () => {
+    count.textContent = people.length === 0 ? "Nobody yet. You need at least 3 people." : people.length === 1 ? "1 person" : `${people.length} people`;
+    list.replaceChildren(
+      ...(people.length === 0 ? [emptyTag("Start with yourself"), emptyTag(), emptyTag()] : people.map((name) =>
+        el("li", { class: "tag-row" },
+          el("span", { class: "tag" }, el("span", { class: "tag-name", text: name })),
+          el("button", {
+            class: "remove", type: "button", "aria-label": `Remove ${name}`,
+            onclick: () => removePerson(name),
+          }, el("svg", { class: "ico", "aria-hidden": "true" }, el("use", { href: "#i-x" }))),
+        ),
+      )),
+    );
+    renderApart();
+  };
+
+  const removePerson = (name) => {
     people.splice(people.indexOf(name), 1);
     for (let i = apart.length - 1; i >= 0; i--) if (apart[i].includes(name)) apart.splice(i, 1);
-    render();
+    pick = pick.filter((n) => n !== name);
+    renderPeople();
   };
+
   const addNames = (raw) => {
     const names = raw.split(/[\n,;]+/).map((s) => s.replace(/\s+/g, " ").trim().slice(0, 40)).filter(Boolean);
     const skipped = [];
+    let over = false;
+    let added = 0;
     for (const n of names) {
       if (people.some((p) => p.toLocaleLowerCase() === n.toLocaleLowerCase())) skipped.push(n);
-      else if (people.length < 200) people.push(n);
+      else if (people.length < 200) { people.push(n); added += 1; }
+      else over = true;
     }
-    setFieldError(input, peopleErr, skipped.length ? `${skipped.join(", ")} ${skipped.length === 1 ? "is" : "are"} already on the list. Add a surname or initial if it's someone else.` : "");
-    render();
-    return names.length - skipped.length;
+    if (skipped.length) {
+      setError(peopleErr, `${skipped.join(", ")} ${skipped.length === 1 ? "is" : "are"} already on the list. Add a surname or initial if it's someone else.`);
+    } else if (over) {
+      setError(peopleErr, "That's more than 200 people. Split into smaller draws.");
+    } else {
+      setError(peopleErr, "");
+    }
+    renderPeople();
+    return added;
   };
+
   const addFromInput = () => {
     if (!input.value.trim()) { input.focus(); return; }
     addNames(input.value);
@@ -175,7 +292,6 @@ function initHome() {
     input.focus();
   };
   $("#add-person").addEventListener("click", addFromInput);
-  $("#f-title").addEventListener("input", (e) => e.target.value.trim() && setFieldError(e.target, $("#f-title-err"), ""));
   input.addEventListener("keydown", (e) => {
     if (e.key === "Enter") { e.preventDefault(); addFromInput(); }
   });
@@ -184,44 +300,49 @@ function initHome() {
     if (text && /[\n,;]/.test(text)) {
       e.preventDefault();
       const n = addNames(text);
-      if (n) toast(`Added ${n} ${n === 1 ? "name" : "names"}`);
+      if (n > 0) toast(n === 1 ? "Added 1 name" : `Added ${n} names`);
     }
   });
+  titleField.addEventListener("input", () => { if (titleField.value.trim()) setError($("#f-title-err"), ""); });
 
-  $("#add-apart").addEventListener("click", () => {
-    const a = $("#f-apart-a").value;
-    const b = $("#f-apart-b").value;
-    const err = $("#f-apart-err");
-    if (!a || !b || a === b) return setFieldError(null, err, "Pick two different people.");
-    if (apart.some(([x, y]) => (x === a && y === b) || (x === b && y === a))) return setFieldError(null, err, "Those two are already kept apart.");
-    setFieldError(null, err, "");
-    apart.push([a, b]);
-    $("#f-apart-a").value = "";
-    $("#f-apart-b").value = "";
-    render();
+  // paste a list, as its own visible option
+  const pastePanel = $("#paste-panel");
+  const pasteOpen = $("#paste-open");
+  const setPaste = (open) => {
+    pastePanel.hidden = !open;
+    pasteOpen.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) $("#paste-names").focus();
+  };
+  pasteOpen.addEventListener("click", () => setPaste(pastePanel.hidden));
+  $("#paste-cancel").addEventListener("click", () => { $("#paste-names").value = ""; setPaste(false); });
+  $("#paste-add").addEventListener("click", () => {
+    const raw = $("#paste-names").value;
+    if (!raw.trim()) { $("#paste-names").focus(); return; }
+    const n = addNames(raw);
+    if (n > 0) toast(n === 1 ? "Added 1 name" : `Added ${n} names`);
+    $("#paste-names").value = "";
+    setPaste(false);
   });
 
-  const form = $("#create-form");
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    if (input.value.trim()) addNames(input.value), (input.value = "");
-    const title = $("#f-title");
+  $("#create-submit").addEventListener("click", async () => {
+    if (input.value.trim()) { addNames(input.value); input.value = ""; }
     const formErr = $("#create-error");
     formErr.hidden = true;
-    setFieldError(title, $("#f-title-err"), title.value.trim() ? "" : "Give your draw a name, like “Family Christmas 2026”.");
-    setFieldError(input, peopleErr, people.length < 3 ? "Add at least 3 people." : "");
-    setFieldError($("#f-date"), $("#f-date-err"), "");
-    const firstBad = form.querySelector('[aria-invalid="true"]');
-    if (firstBad) { firstBad.focus(); return; }
-
+    setError($("#f-title-err"), titleField.value.trim() ? "" : "Give your draw a name, like \"Family Christmas 2026\".");
+    setError(peopleErr, people.length < 3 ? "Add at least 3 people." : "");
+    if (!titleField.value.trim() || people.length < 3) {
+      (titleField.value.trim() ? input : titleField).focus();
+      return;
+    }
     const btn = $("#create-submit");
+    const label = btn.textContent;
     btn.disabled = true;
-    btn.lastChild.textContent = "Drawing names…";
+    btn.textContent = "Drawing names…";
     try {
       const res = await api("/draws", {
         method: "POST",
         body: {
-          title: title.value,
+          title: titleField.value,
           budget: $("#f-budget").value,
           date: $("#f-date").value,
           note: $("#f-note").value,
@@ -234,34 +355,38 @@ function initHome() {
       window.scrollTo(0, 0);
     } catch (err) {
       const errs = err.errors || {};
-      setFieldError(title, $("#f-title-err"), errs.title);
-      setFieldError($("#f-date"), $("#f-date-err"), errs.date);
-      setFieldError(input, peopleErr, errs.people);
-      setFieldError(null, $("#f-apart-err"), errs.keepApart);
+      setError($("#f-title-err"), errs.title);
+      setError(peopleErr, errs.people);
+      setError(apartErr, errs.keepApart);
       formErr.textContent = err.message;
       formErr.hidden = false;
       formErr.scrollIntoView({ block: "center", behavior: reduceMotion() ? "auto" : "smooth" });
     } finally {
       btn.disabled = false;
-      btn.lastChild.textContent = "Draw names";
+      btn.textContent = label;
     }
   });
 
-  render();
+  renderRecall();
+  renderPeople();
 }
 
 // ------------------------------------------------------------------ organizer
-function initOrganizer(token) {
-  showView("view-organizer");
+async function initOrganizer(token) {
+  showView("organizer");
+  setFootLink("Start another draw", "/");
   const base = location.origin;
-  const canShare = Boolean(navigator.share) && matchMedia("(pointer: coarse)").matches;
+  const orgUrl = `${base}/o/${token}`;
   let state = null;
+  let editMode = false;
+  let pick = [];
 
   const fail = (err) => {
     const box = $("#org-error");
     box.textContent = err.message;
     box.hidden = false;
   };
+
   const mutate = async (path, opts, okMsg) => {
     $("#org-error").hidden = true;
     try {
@@ -270,7 +395,7 @@ function initOrganizer(token) {
       if (okMsg) toast(okMsg);
       return true;
     } catch (err) {
-      if (err.status === 409) await load();
+      if (err.status === 409) await load().catch(() => {});
       fail(err);
       return false;
     }
@@ -284,64 +409,108 @@ function initOrganizer(token) {
     lines.push("", "Open your private link to see who you're buying for, and add your own wishlist. It's just for you, so keep it secret:", `${base}/p/${p.link}`);
     return lines.join("\n");
   };
+  const toMyself = () => `Secret Santa: ${state.draw.title}. This is the organizer page, the only way back to the draw:\n${orgUrl}`;
+
+  const sendLink = (p, sent) => el("a", {
+    class: sent ? "btn btn-ghost" : "btn btn-primary",
+    href: `https://wa.me/?text=${encodeURIComponent(shareText(p))}`,
+    target: "_blank", rel: "noopener noreferrer",
+    "aria-label": `Send ${p.name} their link on WhatsApp`,
+    onclick: () => { markSent(token, p.id); setTimeout(render, 0); },
+  }, sent ? "Send again" : "Send link");
+
+  const copyLink = (p) => el("button", {
+    class: "btn btn-ghost", type: "button", "aria-label": `Copy ${p.name}'s link`,
+    onclick: async () => {
+      const ok = await copyText(shareText(p));
+      if (ok) { markSent(token, p.id); render(); }
+      toast(ok ? `Copied ${p.name}'s message and link` : "Couldn't copy. Long-press the link instead.");
+    },
+  }, "Copy");
+
+  const removeButton = (p) => el("button", {
+    class: "btn btn-ghost person-remove", type: "button", "aria-label": `Remove ${p.name}`,
+    onclick: async () => {
+      const yes = await ask({
+        title: `Remove ${p.name}?`,
+        body: `The names are drawn again. ${p.name}'s link stops working.`,
+        okLabel: `Remove ${p.name}`,
+      });
+      if (yes) await mutate(`/people/${p.id}`, { method: "DELETE" }, `Removed ${p.name}. Names redrawn.`);
+    },
+  }, el("svg", { class: "ico", "aria-hidden": "true" }, el("use", { href: "#i-trash" })), "Remove");
 
   const render = () => {
     const d = state.draw;
     document.title = `${d.title} · Organizer · Secret Santa`;
     $("#org-title").textContent = d.title;
-    $("#org-meta").replaceChildren(...metaItems(d), el("li", {}, icon("users-three"), `${state.people.length} people`));
+    const meta = [];
+    if (d.date) meta.push(el("span", { text: formatDate(d.date) }));
+    if (d.budget) meta.push(el("span", { text: `Budget ${d.budget}` }));
+    meta.push(el("span", { text: `${state.people.length} ${state.people.length === 1 ? "person" : "people"}` }));
+    $("#org-meta").replaceChildren(...meta);
     $("#org-note").textContent = d.note;
     $("#org-note").hidden = !d.note;
-    const p = $("#org-progress");
-    p.replaceChildren(
-      state.opened === state.people.length
-        ? el("span", {}, el("strong", { text: "Everyone" }), " has unwrapped their name. You're all set.")
-        : el("span", {}, el("strong", { text: `${state.opened} of ${state.people.length}` }), " have unwrapped their name so far."),
-    );
+
+    $("#org-wa").href = `https://wa.me/?text=${encodeURIComponent(toMyself())}`;
+
+    const n = state.people.length;
+    $("#org-progress").textContent = state.opened === n && n > 0 ? "Everyone has unwrapped their name." : `${state.opened} of ${n} unwrapped`;
+    $("#org-meter").replaceChildren(...state.people.map((p, i) => el("i", { class: i < state.opened ? "on" : "" })));
+
+    const sent = sentPeople(token);
+    const rows = [...state.people];
 
     $("#org-people").replaceChildren(
-      ...state.people.map((person) => {
-        const url = `${base}/p/${person.link}`;
-        const actions = [
-          el("a", { class: "btn btn-small", href: `https://wa.me/?text=${encodeURIComponent(shareText(person))}`, target: "_blank", rel: "noopener noreferrer", "aria-label": `Send ${person.name} their link on WhatsApp` }, icon("whatsapp-logo"), "WhatsApp"),
-          el("button", {
-            class: "btn btn-small btn-ghost", type: "button", "aria-label": `Copy ${person.name}'s link`,
-            onclick: async () => {
-              if (canShare) {
-                try { await navigator.share({ title: `Secret Santa: ${state.draw.title}`, text: shareText(person) }); return; } catch (e) { if (e.name === "AbortError") return; }
-              }
-              toast((await copyText(shareText(person))) ? `Copied ${person.name}'s message and link` : "Couldn't copy. Long-press the link instead.");
-            },
-          }, icon(canShare ? "share-network" : "copy"), canShare ? "Share" : "Copy"),
-        ];
-        if (!state.locked) {
-          actions.push(el("button", {
-            class: "btn btn-small btn-ghost person-remove", type: "button", "aria-label": `Remove ${person.name}`,
-            onclick: () => { if (confirm(`Remove ${person.name}? The names will be re-drawn.`)) mutate(`/people/${person.id}`, { method: "DELETE" }, `Removed ${person.name}. Names re-drawn.`); },
-          }, icon("trash")));
-        }
-        return el("li", { class: "person" },
+      ...rows.map((p) =>
+        el("li", { class: "person" },
           el("div", { class: "person-top" },
-            el("span", { class: "person-name", text: person.name }),
-            el("span", { class: `state${person.opened ? " is-opened" : ""}`, text: person.opened ? "Unwrapped" : "Not yet" })),
-          el("div", { class: "person-actions" }, actions),
-        );
-      }),
+            el("span", { class: "tag" }, el("span", { class: "tag-name", text: p.name })),
+          ),
+          el("span", { class: `state ${p.opened ? "state-open" : sent.has(p.id) ? "state-sent" : ""}` },
+            el("i", { class: "dot" }), p.opened ? "Unwrapped" : sent.has(p.id) ? "Sent" : "Not sent"),
+          el("p", { class: `person-sub${p.wishlist ? " is-on" : ""}`, text: p.wishlist ? "Wishlist written" : "No wishlist yet" }),
+          el("div", { class: "person-actions" },
+            sendLink(p, sent.has(p.id) || p.opened),
+            copyLink(p),
+            editMode && !state.locked ? removeButton(p) : null,
+          ),
+        ),
+      ),
+    );
+    $("#org-rule").hidden = state.locked;
+    $("#org-edit").hidden = state.locked;
+    $("#org-edit").textContent = editMode ? "Done editing" : "Edit the list";
+
+    const locked = $("#org-locked");
+    locked.hidden = !state.locked;
+    locked.replaceChildren(
+      el("strong", { text: "The list is locked." }),
+      el("p", { text: `${state.opened} ${state.opened === 1 ? "person has" : "people have"} unwrapped their name. You can't add, remove, keep apart or redraw.` }),
+      el("p", { text: "You can still edit the draw's details, or delete this draw." }),
     );
 
-    const lockedMsg = $("#org-locked");
-    lockedMsg.hidden = !state.locked;
-    lockedMsg.replaceChildren(icon("lock-simple"), el("span", { text: `${state.opened} ${state.opened === 1 ? "person has" : "people have"} unwrapped their name, so who's in the draw is locked. You can still edit the details below. To change people, delete this draw and start a new one.` }));
-    $("#org-editors").hidden = state.locked;
+    for (const id of ["#o-add-block", "#o-apart-block", "#o-redraw-block"]) $(id).hidden = state.locked;
 
     const nameOf = Object.fromEntries(state.people.map((x) => [x.id, x.name]));
-    for (const sel of [$("#o-apart-a"), $("#o-apart-b")]) {
-      sel.replaceChildren(el("option", { value: "", text: "Choose someone" }), ...state.people.map((x) => el("option", { value: x.id, text: x.name })));
-    }
+    $("#o-apart-pick").replaceChildren(
+      ...state.people.map((p) =>
+        el("button", {
+          class: "tag tag-btn", type: "button", "aria-pressed": pick.includes(p.id) ? "true" : "false",
+          "aria-label": p.name, onclick: () => tapApart(p.id),
+        }, p.name),
+      ),
+    );
+    $("#o-apart-hint").textContent = pick.length === 1 ? `${nameOf[pick[0]]} selected. Now tap the second person.` : "";
     $("#o-apart-list").replaceChildren(
       ...state.keepApart.map(([a, b]) =>
-        el("li", {}, el("span", { text: `${nameOf[a]} and ${nameOf[b]} won't draw each other` }),
-          el("button", { type: "button", "aria-label": `Stop keeping ${nameOf[a]} and ${nameOf[b]} apart`, onclick: () => mutate("/keep-apart", { method: "DELETE", body: { a, b } }, "Removed. Names re-drawn.") }, icon("x"))),
+        el("li", { class: "pair-line" },
+          el("span", { text: `${nameOf[a]} and ${nameOf[b]} won't draw each other` }),
+          el("button", {
+            class: "remove", type: "button", "aria-label": "Remove this pair",
+            onclick: () => mutate("/keep-apart", { method: "DELETE", body: { a, b } }, "Pair removed. Names redrawn."),
+          }, el("svg", { class: "ico", "aria-hidden": "true" }, el("use", { href: "#i-x" }))),
+        ),
       ),
     );
 
@@ -351,37 +520,85 @@ function initOrganizer(token) {
     $("#d-note").value = d.note;
   };
 
-  const load = async () => {
-    state = await api(`/organizer/${token}`);
+  const tapApart = (id) => {
+    $("#org-error").hidden = true;
+    if (pick.includes(id)) {
+      pick = pick.filter((x) => x !== id);
+      render();
+      return;
+    }
+    pick.push(id);
+    if (pick.length === 2) {
+      const [a, b] = pick;
+      pick = [];
+      const exists = state.keepApart.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
+      if (exists) { fail(new Error("Those two are already kept apart.")); render(); return; }
+      mutate("/keep-apart", { method: "POST", body: { a, b } }, "Kept apart. Names redrawn.");
+      return;
+    }
     render();
   };
 
-  $("#copy-org").onclick = async () => toast((await copyText(`${base}/o/${token}`)) ? "Organizer link copied. Keep it somewhere safe." : "Couldn't copy. Bookmark this page instead.");
+  const load = async () => {
+    state = await api(`/organizer/${token}`);
+    saveDraw(token, state.draw.title);
+    render();
+  };
+
+  $("#org-copy").addEventListener("click", async () => {
+    toast((await copyText(orgUrl)) ? "Organizer link copied. Keep it somewhere safe." : "Couldn't copy. Bookmark this page instead.");
+  });
+  $("#org-forget").addEventListener("click", async () => {
+    const yes = await ask({
+      title: "Remove this page from this device?",
+      body: "The draw and the link keep working; you just won't find it here again.",
+      okLabel: "Remove",
+      cancelLabel: "Keep it",
+    });
+    if (!yes) return;
+    forgetDraw(token);
+    $("#org-device-line").hidden = true;
+    $("#org-forget").hidden = true;
+    toast("Removed from this device.");
+  });
+  $("#org-edit").addEventListener("click", () => { editMode = !editMode; render(); });
+
   const addPerson = async () => {
     const i = $("#o-person");
-    if (!i.value.trim()) return i.focus();
-    if (await mutate("/people", { method: "POST", body: { name: i.value } }, `Added ${i.value.trim()}. Names re-drawn.`)) i.value = "";
+    if (!i.value.trim()) { i.focus(); return; }
+    const name = i.value.trim();
+    if (await mutate("/people", { method: "POST", body: { name } }, `Added ${name}. Names redrawn.`)) i.value = "";
   };
-  $("#o-add-person").onclick = addPerson;
-  $("#o-person").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); addPerson(); } };
-  $("#o-add-apart").onclick = () => {
-    const a = $("#o-apart-a").value;
-    const b = $("#o-apart-b").value;
-    if (!a || !b || a === b) return fail(new Error("Pick two different people."));
-    mutate("/keep-apart", { method: "POST", body: { a, b } }, "Kept apart. Names re-drawn.");
-  };
-  $("#o-redraw").onclick = () => mutate("/redraw", { method: "POST" }, "Names re-drawn. Same links, new pairings.");
-  $("#details-form").onsubmit = (e) => {
-    e.preventDefault();
-    mutate("", { method: "PATCH", body: { title: $("#d-title").value, budget: $("#d-budget").value, date: $("#d-date").value, note: $("#d-note").value } }, "Details saved");
-  };
-  $("#o-delete").onclick = async () => {
-    if (!confirm("Delete this draw for everyone? All links and wishlists stop working.")) return;
+  $("#o-add-person").addEventListener("click", addPerson);
+  $("#o-person").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addPerson(); } });
+
+  $("#o-redraw").addEventListener("click", async () => {
+    const yes = await ask({
+      title: "Redraw everyone's names?",
+      body: "Every pairing changes. The links stay the same, so nobody needs a new link. You can only do this before the first person unwraps.",
+      okLabel: "Redraw names",
+      danger: false,
+    });
+    if (yes) await mutate("/redraw", { method: "POST" }, "Names redrawn. Same links, new pairings.");
+  });
+
+  $("#d-save").addEventListener("click", () => {
+    mutate("", { method: "PATCH", body: { title: $("#d-title").value, budget: $("#d-budget").value, date: $("#d-date").value, note: $("#d-note").value } }, "Details saved.");
+  });
+
+  $("#o-delete").addEventListener("click", async () => {
+    const yes = await ask({
+      title: `Delete ${state.draw.title}?`,
+      body: "Every link stops working and every wishlist is deleted. This can't be undone.",
+      okLabel: "Delete this draw",
+    });
+    if (!yes) return;
     try {
       await api(`/organizer/${token}`, { method: "DELETE" });
-      showError("Draw deleted", "Every link and wishlist for that draw has been removed.");
+      forgetDraw(token);
+      showError("Draw deleted", "Every link and wishlist has been removed.");
     } catch (err) { fail(err); }
-  };
+  });
 
   $("#org-loading").hidden = false;
   $("#org-body").hidden = true;
@@ -399,78 +616,113 @@ function initOrganizer(token) {
 
 // ------------------------------------------------------------------ participant
 function initPerson(token) {
-  showView("view-person");
-  const gift = $("#p-gift");
-  const wrapBtn = $("#p-unwrap");
+  showView("person");
+  setFootLink("Run your own Secret Santa", "/");
+  const tag = $("#p-tag");
+  const front = $("#p-front");
+  const back = $("#p-back");
+  const unwrapBtn = $("#p-unwrap");
+  const hideBtn = $("#p-hide");
+  const recipient = $("#p-recipient");
+  const announce = $("#p-announce");
+  const wishField = $("#p-wishlist");
+  const wishStatus = $("#wish-status");
   let data = null;
+  let savedWish = "";
+  let opened = false;
+
+  const theirWishlist = () => {
+    const r = data.recipient;
+    if (!r) return;
+    $("#their-wish-panel").hidden = false;
+    $("#their-wish-h").textContent = `${r.name}'s wishlist`;
+    $("#their-wish").textContent = r.wishlist || `${r.name} hasn't written a wishlist yet. It will appear here when they do.`;
+  };
 
   const fillRecipient = (r) => {
-    $("#p-recipient").textContent = r.name;
-    const wish = $("#p-recipient-wish");
-    wish.replaceChildren(
-      r.wishlist
-        ? el("div", { class: "wish-box" }, el("span", { class: "wish-title", text: "Their wishlist" }), r.wishlist)
-        : el("p", { class: "wish-empty", text: `${r.name} hasn't written a wishlist yet. Check back closer to the day.` }),
-    );
+    recipient.textContent = r.name;
+    const brief = [];
+    const d = data.draw;
+    if (d.budget) brief.push(el("li", { text: `Budget ${d.budget}` }));
+    if (d.date) brief.push(el("li", { text: `Exchange ${formatDate(d.date)}` }));
+    const left = daysLeft(d.date);
+    if (left) brief.push(el("li", { text: left }));
+    $("#p-brief").replaceChildren(...brief);
   };
 
   const render = () => {
     const d = data.draw;
     document.title = `${d.title} · Secret Santa`;
-    $("#p-hi").textContent = `Hi ${data.me.name}, this is your link.`;
     $("#p-title").textContent = d.title;
-    $("#p-meta").replaceChildren(...metaItems(d), el("li", {}, icon("users-three"), `${data.size} people`));
     $("#p-note").textContent = d.note;
-    $("#p-note").hidden = !d.note;
-    $("#p-wishlist").value = data.me.wishlist;
-    if (data.revealed && data.recipient) {
-      fillRecipient(data.recipient);
-      $("#p-unwrap-label").textContent = "Tap to see again";
-    }
+    $("#p-note-wrap").hidden = !d.note;
+    unwrapBtn.textContent = `I'm ${data.me.name}. Unwrap my name`;
+    $("#p-guard").textContent = `Not ${data.me.name}? Close this page and tell your organizer.`;
+    wishField.value = data.me.wishlist;
+    savedWish = data.me.wishlist;
+    wishStatus.textContent = "";
   };
 
-  wrapBtn.addEventListener("click", async () => {
-    if (gift.classList.contains("is-busy")) return;
-    if (!data.recipient) {
-      gift.classList.add("is-busy");
-      try {
+  const openTag = (instant) => {
+    opened = true;
+    if (instant) tag.classList.add("no-motion");
+    tag.classList.add("is-open");
+    front.inert = true;
+    hideBtn.hidden = false;
+    announce.textContent = `You're buying for ${data.recipient.name}.`;
+    theirWishlist();
+    if (instant) return;
+    if (reduceMotion()) recipient.focus();
+    else setTimeout(() => { if (opened) hideBtn.focus(); }, 660);
+  };
+
+  unwrapBtn.addEventListener("click", async () => {
+    if (unwrapBtn.disabled) return;
+    unwrapBtn.disabled = true;
+    try {
+      if (!data.recipient) {
         const res = await api(`/p/${token}/reveal`, { method: "POST" });
-        data = res;
-        fillRecipient(res.recipient);
-      } catch (err) {
-        toast(err.message);
-        return;
-      } finally {
-        gift.classList.remove("is-busy");
+        data = { ...data, ...res };
       }
+      fillRecipient(data.recipient);
+      openTag(false);
+    } catch (err) {
+      toast(err.message);
+    } finally {
+      unwrapBtn.disabled = false;
     }
-    openGift(gift);
-    $("#p-hide").hidden = false;
-  });
-  $("#p-hide").addEventListener("click", () => {
-    closeGift(gift);
-    $("#p-unwrap-label").textContent = "Tap to see again";
-    $("#p-hide").hidden = true;
-    wrapBtn.focus();
   });
 
+  hideBtn.addEventListener("click", () => {
+    opened = false;
+    announce.textContent = "";
+    tag.classList.add("is-closing");
+    tag.classList.remove("is-open");
+    front.inert = false;
+    hideBtn.hidden = true;
+    unwrapBtn.focus();
+    setTimeout(() => tag.classList.remove("is-closing"), 500);
+  });
+
+  wishField.addEventListener("input", () => {
+    wishStatus.textContent = wishField.value === savedWish ? "" : "Unsaved changes";
+  });
   $("#wish-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const status = $("#wish-status");
     const btn = $("#wish-save");
     btn.disabled = true;
-    status.textContent = "Saving…";
+    wishStatus.textContent = "Saving…";
     try {
-      const res = await api(`/p/${token}/wishlist`, { method: "PUT", body: { wishlist: $("#p-wishlist").value } });
-      $("#p-wishlist").value = res.wishlist;
-      status.textContent = res.wishlist ? "Saved. Your Santa will see it." : "Saved. Your wishlist is empty.";
-    } catch (err) {
-      status.textContent = err.message;
+      const res = await api(`/p/${token}/wishlist`, { method: "PUT", body: { wishlist: wishField.value } });
+      wishField.value = res.wishlist;
+      savedWish = res.wishlist;
+      wishStatus.textContent = res.wishlist ? "Saved. Your Santa will see this." : "Saved. Your wishlist is empty.";
+    } catch {
+      wishStatus.textContent = "Couldn't save. Try again.";
     } finally {
       btn.disabled = false;
     }
   });
-  $("#p-wishlist").addEventListener("input", () => ($("#wish-status").textContent = "Not saved yet"));
 
   $("#p-loading").hidden = false;
   $("#p-body").hidden = true;
@@ -478,10 +730,14 @@ function initPerson(token) {
     .then((res) => {
       data = res;
       render();
+      if (data.revealed && data.recipient) {
+        fillRecipient(data.recipient);
+        openTag(true);
+      }
       $("#p-loading").hidden = true;
       $("#p-body").hidden = false;
     })
-    .catch((err) => showError(err.status === 404 ? "That link doesn't work" : "Couldn't load your draw", err.message));
+    .catch((err) => showError("That link doesn't work", err.message));
 }
 
 // ------------------------------------------------------------------ router
