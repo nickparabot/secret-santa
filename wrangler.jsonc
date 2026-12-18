@@ -7,7 +7,7 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/p/*", "/o/*"]
   },
   "d1_databases": [
     { "binding": "DB", "database_name": "secret-santa", "database_id": "6da06402-969c-4e75-9e32-8aa219ae2bb1", "migrations_dir": "migrations" }
