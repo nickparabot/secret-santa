@@ -27,3 +27,5 @@ Cloudflare Worker with static assets (`dist/`, SPA fallback) plus a JSON API und
 ## Deploy
 
     bin/ci && wrangler d1 migrations apply secret-santa --remote && wrangler deploy
+
+The Worker is served only on https://santa.muchiround.com. `workers_dev` and `preview_urls` are both off in `wrangler.jsonc` on purpose: the `*.workers.dev` host bypasses the zone's Cloudflare challenge and WAF rules, so it must not be re-enabled. That also means the `*.workers.dev` URL is not available as a health-check path; use `santa.muchiround.com` (through the challenge) or `wrangler dev` locally.
